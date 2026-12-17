@@ -1,0 +1,1809 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>打蟲大作戰 — 除蟲小遊戲</title>
+  <style>
+    /* 全域樣式設定 */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: #e9dfd1;
+      color: #2f2419;
+    }
+
+    /* 遊戲容器與畫布 */
+    #game-container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: none;
+    }
+
+    /* 遊戲開始前或滑鼠移到 UI 上時顯示預設游標 */
+    .ui-layer, .ui-layer button {
+      cursor: pointer;
+    }
+
+    /* 頂部 HUD 列（左側分數、右側道具切換） */
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    /* 左上角：積分與狀態 */
+    .stats-panel {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .stat-chip {
+      background: rgba(255, 251, 245, 0.92);
+      border: 2px solid #d4be9e;
+      border-radius: 14px;
+      padding: 7px 14px;
+      box-shadow: 0 4px 12px rgba(72, 48, 24, 0.14);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+      font-size: 15px;
+      backdrop-filter: blur(6px);
+      transition: transform 0.12s ease;
+    }
+
+    .stat-chip.bump {
+      transform: scale(1.12);
+    }
+
+    .stat-label {
+      color: #7c6246;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .stat-value {
+      color: #c2410c;
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-value.kills {
+      color: #3f6212;
+    }
+
+    .combo-badge {
+      display: none;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      border: 2px solid #fff7ed;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 14px;
+      font-weight: 800;
+      box-shadow: 0 4px 12px rgba(234, 88, 12, 0.35);
+      transform: scale(0.9);
+      transition: transform 0.18s ease;
+    }
+
+    .combo-badge.visible {
+      display: inline-flex;
+      align-items: center;
+      transform: scale(1);
+    }
+
+    .icon-btn {
+      background: rgba(255, 251, 245, 0.92);
+      border: 2px solid #d4be9e;
+      border-radius: 12px;
+      width: 38px;
+      height: 38px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 17px;
+      color: #4b3826;
+      box-shadow: 0 3px 10px rgba(72, 48, 24, 0.12);
+      transition: transform 0.1s ease, background 0.15s ease;
+      cursor: pointer;
+    }
+
+    .icon-btn:hover {
+      background: #fff;
+      transform: translateY(-1px);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* 右上角：除蟲道具切換與商店 */
+    .tool-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+      max-width: 62%;
+    }
+
+    .tool-panel-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #6b533b;
+      background: rgba(255, 251, 245, 0.84);
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid #d9c5a8;
+    }
+
+    .tool-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 7px;
+    }
+
+    .tool-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(255, 251, 245, 0.92);
+      border: 2px solid #d4be9e;
+      border-radius: 14px;
+      padding: 6px 11px;
+      color: #3a2b1d;
+      font-family: inherit;
+      box-shadow: 0 4px 12px rgba(72, 48, 24, 0.12);
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .tool-btn:hover {
+      transform: translateY(-2px);
+      background: #fff;
+    }
+
+    .tool-btn.active {
+      background: #fff7ed;
+      border-color: #ea580c;
+      box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.22), 0 6px 16px rgba(234, 88, 12, 0.2);
+    }
+
+    .tool-btn.locked {
+      background: rgba(238, 230, 219, 0.86);
+      border-style: dashed;
+      border-color: #bca88f;
+      color: #6c5947;
+    }
+
+    .tool-btn.locked.affordable {
+      background: #fef9c3;
+      border-style: solid;
+      border-color: #ca8a04;
+      color: #713f12;
+      animation: pulse-buy 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse-buy {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(202, 138, 4, 0.35), 0 4px 12px rgba(72, 48, 24, 0.12); }
+      50% { box-shadow: 0 0 0 5px rgba(202, 138, 4, 0.16), 0 4px 12px rgba(72, 48, 24, 0.12); }
+    }
+
+    .tool-icon {
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .tool-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.15;
+    }
+
+    .tool-name {
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .tool-meta {
+      font-size: 10px;
+      font-weight: 600;
+      color: #7c6246;
+      white-space: nowrap;
+    }
+
+    .tool-btn.locked.affordable .tool-meta {
+      color: #a16207;
+      font-weight: 800;
+    }
+
+    .tool-key {
+      position: absolute;
+      top: -6px;
+      left: -6px;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: #4b3826;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 底部圖例提示 */
+    .bug-legend {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      background: rgba(255, 251, 245, 0.85);
+      border: 1.5px solid #d4be9e;
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #5b4632;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+      z-index: 15;
+      white-space: nowrap;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .legend-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* 提示訊息 Toast */
+    .toast {
+      position: absolute;
+      top: 90px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background: rgba(47, 36, 25, 0.92);
+      color: #fff7ed;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 40;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* 開始畫面覆蓋層 */
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(47, 36, 25, 0.35);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      transition: opacity 0.25s ease;
+    }
+
+    .start-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .start-card {
+      background: #fffaf2;
+      border: 3px solid #d4be9e;
+      border-radius: 26px;
+      padding: 28px 34px;
+      max-width: 440px;
+      width: calc(100% - 32px);
+      text-align: center;
+      box-shadow: 0 20px 48px rgba(47, 36, 25, 0.28);
+      cursor: default;
+    }
+
+    .start-badge {
+      display: inline-block;
+      background: #ffedd5;
+      color: #c2410c;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .start-card h1 {
+      font-size: 32px;
+      font-weight: 900;
+      color: #2f2419;
+      margin-bottom: 10px;
+      letter-spacing: 0.02em;
+    }
+
+    .start-card p {
+      font-size: 15px;
+      line-height: 1.6;
+      color: #6b533b;
+      margin-bottom: 20px;
+    }
+
+    .bug-preview-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 22px;
+    }
+
+    .preview-pill {
+      background: #f5ede1;
+      border: 1px solid #dfd0b8;
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #4b3826;
+    }
+
+    .start-btn {
+      background: linear-gradient(135deg, #ea580c, #c2410c);
+      color: #fff;
+      border: none;
+      border-radius: 16px;
+      padding: 13px 34px;
+      font-size: 18px;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(194, 65, 12, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .start-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(194, 65, 12, 0.42);
+    }
+
+    .start-btn:active {
+      transform: scale(0.97);
+    }
+
+    /* 手機與窄螢幕自適應 */
+    @media (max-width: 720px) {
+      .hud-top {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        gap: 6px;
+      }
+
+      .stat-chip {
+        padding: 5px 10px;
+        font-size: 13px;
+      }
+
+      .stat-value {
+        font-size: 15px;
+      }
+
+      .tool-panel {
+        max-width: 58%;
+      }
+
+      .tool-btn {
+        padding: 5px 8px;
+        gap: 5px;
+        border-radius: 11px;
+      }
+
+      .tool-icon {
+        font-size: 16px;
+      }
+
+      .tool-name {
+        font-size: 11px;
+      }
+
+      .tool-meta {
+        font-size: 9px;
+      }
+
+      .bug-legend {
+        bottom: 8px;
+        font-size: 10px;
+        padding: 4px 10px;
+        gap: 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- 頂部 HUD -->
+    <div class="hud-top ui-layer">
+      <!-- 左上：積分、擊殺數、連擊與功能鍵 -->
+      <div class="stats-panel">
+        <div class="stat-chip" id="score-chip">
+          <span class="stat-label">積分</span>
+          <span class="stat-value" id="score-value">0</span>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">擊殺</span>
+          <span class="stat-value kills" id="kills-value">0</span>
+        </div>
+        <div class="combo-badge" id="combo-badge">2x 連擊!</div>
+        <button class="icon-btn" id="mute-btn" title="開關音效" aria-label="開關音效">🔊</button>
+        <button class="icon-btn" id="reset-btn" title="重新開始" aria-label="重新開始">↺</button>
+      </div>
+
+      <!-- 右上：除蟲道具切換欄 -->
+      <div class="tool-panel">
+        <div class="tool-panel-label">除蟲道具（點擊兌換 / 切換，快捷鍵 1–4）</div>
+        <div class="tool-list" id="tool-list"></div>
+      </div>
+    </div>
+
+    <!-- 底部蟲類分數圖例 -->
+    <div class="bug-legend">
+      <span class="legend-item"><span class="legend-dot" style="background:#374151"></span>蒼蠅 +10</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#52525b"></span>蚊子 +15</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#9a3412"></span>蟑螂 +25</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#15803d"></span>金龜子 +50 (2血)</span>
+      <span class="legend-item"><span class="legend-dot" style="background:#d97706"></span>黃金王蟲 +100 (3血)</span>
+    </div>
+
+    <!-- 浮動通知 -->
+    <div class="toast" id="toast"></div>
+
+    <!-- 開始畫面 -->
+    <div class="start-overlay" id="start-overlay">
+      <div class="start-card">
+        <div class="start-badge">滑鼠互動小遊戲</div>
+        <h1>打蟲大作戰</h1>
+        <p>移動滑鼠操控除蟲道具，點擊畫面揮拍消滅各種亂跑的蟲！累積積分後，可以在<strong>右上角</strong>解鎖並切換更強大的除蟲神器。</p>
+        <div class="bug-preview-row">
+          <span class="preview-pill">蒼蠅：折線亂飛</span>
+          <span class="preview-pill">蚊子：波浪飄移</span>
+          <span class="preview-pill">蟑螂：暴衝停頓</span>
+          <span class="preview-pill">金龜子：堅硬外殼</span>
+        </div>
+        <button class="start-btn" id="start-btn">開始除蟲</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // 1. 遊戲設定資料：除蟲道具 & 蟲類種類
+    // =========================================================
+    const TOOLS = [
+      {
+        id: 'swatter',
+        name: '蒼蠅拍',
+        icon: '🏸',
+        cost: 0,
+        radius: 40,
+        damage: 1,
+        swingDuration: 150,
+        color: '#2563eb',
+        desc: '範圍 小・威力 1'
+      },
+      {
+        id: 'newspaper',
+        name: '厚報紙捲',
+        icon: '🗞️',
+        cost: 80,
+        radius: 66,
+        damage: 2,
+        swingDuration: 185,
+        color: '#78716c',
+        desc: '範圍 中・威力 2'
+      },
+      {
+        id: 'electric',
+        name: '電蚊拍',
+        icon: '⚡',
+        cost: 200,
+        radius: 78,
+        damage: 3,
+        swingDuration: 165,
+        color: '#eab308',
+        desc: '範圍 大・威力 3'
+      },
+      {
+        id: 'spray',
+        name: '殺蟲噴霧',
+        icon: '🧴',
+        cost: 400,
+        radius: 118,
+        damage: 4,
+        swingDuration: 230,
+        color: '#dc2626',
+        desc: '超大範圍・威力 4'
+      }
+    ];
+
+    const BUG_TYPES = {
+      fly: {
+        name: '蒼蠅',
+        points: 10,
+        hp: 1,
+        radius: 15,
+        speed: 145,
+        weight: 34
+      },
+      mosquito: {
+        name: '蚊子',
+        points: 15,
+        hp: 1,
+        radius: 13,
+        speed: 110,
+        weight: 26
+      },
+      cockroach: {
+        name: '蟑螂',
+        points: 25,
+        hp: 1,
+        radius: 20,
+        speed: 235,
+        weight: 24
+      },
+      beetle: {
+        name: '金龜子',
+        points: 50,
+        hp: 2,
+        radius: 21,
+        speed: 85,
+        weight: 12
+      },
+      golden: {
+        name: '黃金王蟲',
+        points: 100,
+        hp: 3,
+        radius: 25,
+        speed: 195,
+        weight: 4
+      }
+    };
+
+    // =========================================================
+    // 2. 簡易音效合成（使用瀏覽器內建 Web Audio API，無須外部音檔）
+    // =========================================================
+    const AudioFX = {
+      ctx: null,
+      muted: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      },
+
+      playSwing(toolId) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        if (toolId === 'swatter') {
+          this.noiseBurst(now, 0.08, 900, 0.16);
+        } else if (toolId === 'newspaper') {
+          this.noiseBurst(now, 0.11, 420, 0.28);
+        } else if (toolId === 'electric') {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.exponentialRampToValueAtTime(620, now + 0.09);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else if (toolId === 'spray') {
+          this.noiseBurst(now, 0.22, 2600, 0.2, 'highpass');
+        }
+      },
+
+      playHit(isKill, isElectric) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        if (isElectric && isKill) {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.exponentialRampToValueAtTime(220, now + 0.12);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.14);
+          return;
+        }
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        if (isKill) {
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(160, now + 0.11);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        } else {
+          osc.frequency.setValueAtTime(260, now);
+          osc.frequency.exponentialRampToValueAtTime(180, now + 0.06);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        }
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.13);
+      },
+
+      playBuy() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.06);
+          gain.gain.setValueAtTime(0.12, now + i * 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.18);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + i * 0.06);
+          osc.stop(now + i * 0.06 + 0.2);
+        });
+      },
+
+      noiseBurst(startTime, duration, freq, volume, filterType = 'bandpass') {
+        const sampleCount = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, sampleCount, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < sampleCount; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+        const source = this.ctx.createBufferSource();
+        source.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = filterType;
+        filter.frequency.value = freq;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(volume, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, startTime + duration);
+
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        source.start(startTime);
+      }
+    };
+
+    // =========================================================
+    // 3. DOM 元素與遊戲狀態
+    // =========================================================
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+    const container = document.getElementById('game-container');
+
+    const scoreValueEl = document.getElementById('score-value');
+    const scoreChipEl = document.getElementById('score-chip');
+    const killsValueEl = document.getElementById('kills-value');
+    const comboBadgeEl = document.getElementById('combo-badge');
+    const toolListEl = document.getElementById('tool-list');
+    const muteBtn = document.getElementById('mute-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const startOverlay = document.getElementById('start-overlay');
+    const startBtn = document.getElementById('start-btn');
+    const toastEl = document.getElementById('toast');
+
+    let viewWidth = 800;
+    let viewHeight = 600;
+    let lastTimestamp = 0;
+    let rafId = null;
+
+    // 核心遊戲狀態
+    const state = {
+      started: false,
+      score: 0,
+      kills: 0,
+      combo: 0,
+      lastKillTime: 0,
+      unlockedTools: ['swatter'],
+      currentToolId: 'swatter',
+      bugs: [],
+      splats: [],
+      effects: [],
+      popups: [],
+      spawnTimer: 0,
+      toastTimer: null,
+      pointer: {
+        x: 400,
+        y: 300,
+        inside: false,
+        swinging: false,
+        swingTimer: 0
+      },
+      // 背景木紋與裝飾點位（在 resize 時生成，避免每幀重算）
+      tableSpots: []
+    };
+
+    function getCurrentTool() {
+      return TOOLS.find(t => t.id === state.currentToolId) || TOOLS[0];
+    }
+
+    // =========================================================
+    // 4. 畫布尺寸與背景紋理生成
+    // =========================================================
+    function resizeCanvas() {
+      const rect = container.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewWidth = Math.max(320, rect.width);
+      viewHeight = Math.max(320, rect.height);
+
+      canvas.width = Math.floor(viewWidth * dpr);
+      canvas.height = Math.floor(viewHeight * dpr);
+      canvas.style.width = `${viewWidth}px`;
+      canvas.style.height = `${viewHeight}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // 重新生成少量桌面細微斑點
+      state.tableSpots = [];
+      for (let i = 0; i < 45; i++) {
+        state.tableSpots.push({
+          x: Math.random() * viewWidth,
+          y: Math.random() * viewHeight,
+          r: 1 + Math.random() * 2.2,
+          alpha: 0.04 + Math.random() * 0.06
+        });
+      }
+    }
+
+    function drawBackground() {
+      // 暖色木質桌面底色
+      const grad = ctx.createRadialGradient(
+        viewWidth * 0.5, viewHeight * 0.45, viewWidth * 0.08,
+        viewWidth * 0.5, viewHeight * 0.5, Math.max(viewWidth, viewHeight) * 0.72
+      );
+      grad.addColorStop(0, '#f5ead8');
+      grad.addColorStop(0.65, '#e8d7be');
+      grad.addColorStop(1, '#d3bc9a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+
+      // 淡雅橫向木板縫線
+      const plankHeight = 110;
+      ctx.strokeStyle = 'rgba(130, 96, 56, 0.14)';
+      ctx.lineWidth = 1.5;
+      for (let y = plankHeight; y < viewHeight; y += plankHeight) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(viewWidth, y);
+        ctx.stroke();
+      }
+
+      // 細微木紋線條
+      ctx.strokeStyle = 'rgba(155, 118, 76, 0.06)';
+      ctx.lineWidth = 1;
+      for (let y = 18; y < viewHeight; y += 26) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(
+          viewWidth * 0.3, y + Math.sin(y * 0.05) * 6,
+          viewWidth * 0.7, y - Math.cos(y * 0.04) * 6,
+          viewWidth, y
+        );
+        ctx.stroke();
+      }
+
+      // 桌面小細節
+      for (const s of state.tableSpots) {
+        ctx.fillStyle = `rgba(120, 86, 48, ${s.alpha})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // =========================================================
+    // 5. 生成蟲類 & 不同的移動方式邏輯
+    // =========================================================
+    function pickRandomBugType() {
+      const entries = Object.entries(BUG_TYPES);
+      const totalWeight = entries.reduce((sum, [, info]) => sum + info.weight, 0);
+      let roll = Math.random() * totalWeight;
+      for (const [type, info] of entries) {
+        roll -= info.weight;
+        if (roll <= 0) return type;
+      }
+      return 'fly';
+    }
+
+    function spawnBug(forcedType = null) {
+      const type = forcedType || pickRandomBugType();
+      const spec = BUG_TYPES[type];
+
+      // 從螢幕四邊隨機進入
+      const margin = 35;
+      const side = Math.floor(Math.random() * 4);
+      let x = 0;
+      let y = 0;
+      if (side === 0) {
+        x = Math.random() * viewWidth;
+        y = -margin;
+      } else if (side === 1) {
+        x = viewWidth + margin;
+        y = Math.random() * viewHeight;
+      } else if (side === 2) {
+        x = Math.random() * viewWidth;
+        y = viewHeight + margin;
+      } else {
+        x = -margin;
+        y = Math.random() * viewHeight;
+      }
+
+      // 初始方向大致朝向螢幕中央附近
+      const targetX = viewWidth * (0.2 + Math.random() * 0.6);
+      const targetY = viewHeight * (0.25 + Math.random() * 0.55);
+      const angle = Math.atan2(targetY - y, targetX - x);
+
+      state.bugs.push({
+        id: Math.random().toString(36).slice(2),
+        type,
+        x,
+        y,
+        angle,
+        speed: spec.speed * (0.88 + Math.random() * 0.28),
+        radius: spec.radius,
+        hp: spec.hp,
+        maxHp: spec.hp,
+        points: spec.points,
+        age: Math.random() * 10,
+        stateTimer: 0.6 + Math.random() * 1.1,
+        paused: false,
+        hitFlash: 0,
+        baseAngle: angle
+      });
+    }
+
+    function updateBugs(dt) {
+      const maxBugs = Math.min(18, 9 + Math.floor(state.kills / 12));
+      state.spawnTimer -= dt;
+      if (state.spawnTimer <= 0 && state.bugs.length < maxBugs) {
+        spawnBug();
+        const interval = Math.max(0.55, 1.35 - Math.min(0.65, state.kills * 0.01));
+        state.spawnTimer = interval * (0.7 + Math.random() * 0.6);
+      }
+
+      for (const bug of state.bugs) {
+        bug.age += dt;
+        bug.hitFlash = Math.max(0, bug.hitFlash - dt * 5);
+
+        // 依蟲類切換不同的移動方式
+        if (bug.type === 'fly') {
+          // 蒼蠅：快速折線亂飛、偶爾原地小懸停
+          bug.stateTimer -= dt;
+          if (bug.stateTimer <= 0) {
+            bug.paused = Math.random() < 0.18;
+            bug.angle += (Math.random() - 0.5) * 2.5;
+            bug.stateTimer = bug.paused ? 0.22 + Math.random() * 0.2 : 0.28 + Math.random() * 0.4;
+          }
+          if (!bug.paused) {
+            bug.x += Math.cos(bug.angle) * bug.speed * dt;
+            bug.y += Math.sin(bug.angle) * bug.speed * dt;
+          }
+        } else if (bug.type === 'mosquito') {
+          // 蚊子：波浪型飄移
+          bug.stateTimer -= dt;
+          if (bug.stateTimer <= 0) {
+            bug.baseAngle += (Math.random() - 0.5) * 1.8;
+            bug.stateTimer = 1.4 + Math.random() * 1.4;
+          }
+          const wobble = Math.sin(bug.age * 7.5) * 0.9;
+          bug.angle = bug.baseAngle + wobble;
+          bug.x += Math.cos(bug.angle) * bug.speed * dt;
+          bug.y += Math.sin(bug.angle) * bug.speed * dt;
+        } else if (bug.type === 'cockroach') {
+          // 蟑螂：直線暴衝 -> 突然停頓 -> 急轉彎
+          bug.stateTimer -= dt;
+          if (bug.stateTimer <= 0) {
+            bug.paused = !bug.paused;
+            if (!bug.paused) {
+              bug.angle += (Math.random() - 0.5) * 2.6;
+              bug.stateTimer = 0.55 + Math.random() * 0.7;
+            } else {
+              bug.stateTimer = 0.3 + Math.random() * 0.45;
+            }
+          }
+          if (!bug.paused) {
+            bug.x += Math.cos(bug.angle) * bug.speed * dt;
+            bug.y += Math.sin(bug.angle) * bug.speed * dt;
+          }
+        } else if (bug.type === 'beetle') {
+          // 金龜子：緩慢穩健弧線前進
+          bug.angle += Math.sin(bug.age * 1.4) * 0.9 * dt;
+          bug.x += Math.cos(bug.angle) * bug.speed * dt;
+          bug.y += Math.sin(bug.angle) * bug.speed * dt;
+        } else if (bug.type === 'golden') {
+          // 黃金王蟲：高速彎曲逃竄
+          bug.stateTimer -= dt;
+          if (bug.stateTimer <= 0) {
+            bug.angle += (Math.random() - 0.5) * 1.8;
+            bug.stateTimer = 0.45 + Math.random() * 0.45;
+          }
+          bug.x += Math.cos(bug.angle) * bug.speed * dt;
+          bug.y += Math.sin(bug.angle) * bug.speed * dt;
+        }
+
+        // 邊界反彈（留在可視桌面內，避免貼齊右上工具欄）
+        const pad = 28;
+        const topSafe = 86;
+        const bottomSafe = viewHeight - 48;
+        if (bug.x < pad) {
+          bug.x = pad;
+          bug.angle = Math.atan2(Math.sin(bug.angle), Math.abs(Math.cos(bug.angle)));
+          bug.baseAngle = bug.angle;
+        } else if (bug.x > viewWidth - pad) {
+          bug.x = viewWidth - pad;
+          bug.angle = Math.atan2(Math.sin(bug.angle), -Math.abs(Math.cos(bug.angle)));
+          bug.baseAngle = bug.angle;
+        }
+
+        if (bug.y < topSafe) {
+          bug.y = topSafe;
+          bug.angle = Math.atan2(Math.abs(Math.sin(bug.angle)), Math.cos(bug.angle));
+          bug.baseAngle = bug.angle;
+        } else if (bug.y > bottomSafe) {
+          bug.y = bottomSafe;
+          bug.angle = Math.atan2(-Math.abs(Math.sin(bug.angle)), Math.cos(bug.angle));
+          bug.baseAngle = bug.angle;
+        }
+      }
+    }
+
+    // =========================================================
+    // 6. 繪製各種蟲類（向量繪圖，動作生動且清晰）
+    // =========================================================
+    function drawBug(bug) {
+      ctx.save();
+      ctx.translate(bug.x, bug.y);
+      ctx.rotate(bug.angle + Math.PI / 2);
+
+      // 柔和陰影
+      ctx.fillStyle = 'rgba(40, 28, 16, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(3, 5, bug.radius * 0.72, bug.radius * 0.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const legSwing = Math.sin(bug.age * (bug.paused ? 2 : 28)) * 3;
+      const wingFlap = Math.sin(bug.age * 52) * 0.35;
+
+      if (bug.type === 'fly') {
+        // 蒼蠅：透明抖動翅膀 + 藍灰胖身
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.strokeStyle = 'rgba(71, 85, 105, 0.4)';
+        ctx.lineWidth = 1;
+        ctx.save();
+        ctx.rotate(-0.6 + wingFlap);
+        ctx.beginPath();
+        ctx.ellipse(-7, 2, 11, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        ctx.rotate(0.6 - wingFlap);
+        ctx.beginPath();
+        ctx.ellipse(7, 2, 11, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = bug.hitFlash > 0 ? '#fca5a5' : '#334155';
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 7, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath();
+        ctx.arc(-3.5, -7, 2.7, 0, Math.PI * 2);
+        ctx.arc(3.5, -7, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (bug.type === 'mosquito') {
+        // 蚊子：纖細長腳 + 細長翅膀 + 尖口器
+        ctx.strokeStyle = '#3f3f46';
+        ctx.lineWidth = 1.4;
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          ctx.moveTo(0, i * 4);
+          ctx.lineTo(-12, i * 6 + legSwing * 0.6);
+          ctx.moveTo(0, i * 4);
+          ctx.lineTo(12, i * 6 - legSwing * 0.6);
+          ctx.stroke();
+        }
+        // 口器
+        ctx.beginPath();
+        ctx.moveTo(0, -8);
+        ctx.lineTo(0, -17);
+        ctx.stroke();
+
+        // 翅膀
+        ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
+        ctx.save();
+        ctx.rotate(-0.45 + wingFlap);
+        ctx.beginPath();
+        ctx.ellipse(-6, 1, 9, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.rotate(0.45 - wingFlap);
+        ctx.beginPath();
+        ctx.ellipse(6, 1, 9, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = bug.hitFlash > 0 ? '#fca5a5' : '#52525b';
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 3.6, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (bug.type === 'cockroach') {
+        // 蟑螂：紅褐色光澤外殼 + 長觸角 + 六隻快腿
+        ctx.strokeStyle = '#5c240c';
+        ctx.lineWidth = 2;
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          ctx.moveTo(-7, i * 7);
+          ctx.lineTo(-16, i * 9 + legSwing);
+          ctx.moveTo(7, i * 7);
+          ctx.lineTo(16, i * 9 - legSwing);
+          ctx.stroke();
+        }
+        // 觸角
+        const antWiggle = Math.sin(bug.age * 16) * 3;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-3, -15);
+        ctx.quadraticCurveTo(-9, -24, -14 + antWiggle, -28);
+        ctx.moveTo(3, -15);
+        ctx.quadraticCurveTo(9, -24, 14 - antWiggle, -28);
+        ctx.stroke();
+
+        // 身體
+        ctx.fillStyle = bug.hitFlash > 0 ? '#fca5a5' : '#9a3412';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 10.5, 17, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 高光
+        ctx.fillStyle = 'rgba(255, 224, 196, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(-3, -3, 3.5, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 頭部
+        ctx.fillStyle = '#431407';
+        ctx.beginPath();
+        ctx.arc(0, -14, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (bug.type === 'beetle') {
+        // 金龜子：翠綠金屬殼
+        ctx.strokeStyle = '#14532d';
+        ctx.lineWidth = 2.4;
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          ctx.moveTo(-9, i * 7);
+          ctx.lineTo(-18, i * 8 + legSwing * 0.7);
+          ctx.moveTo(9, i * 7);
+          ctx.lineTo(18, i * 8 - legSwing * 0.7);
+          ctx.stroke();
+        }
+        const shellGrad = ctx.createLinearGradient(-12, -16, 12, 16);
+        shellGrad.addColorStop(0, bug.hitFlash > 0 ? '#fef08a' : '#22c55e');
+        shellGrad.addColorStop(0.5, '#15803d');
+        shellGrad.addColorStop(1, '#14532d');
+        ctx.fillStyle = shellGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 13, 16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // 翅鞘中線
+        ctx.strokeStyle = 'rgba(20, 83, 45, 0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -7);
+        ctx.lineTo(0, 17);
+        ctx.stroke();
+        // 頭
+        ctx.fillStyle = '#14532d';
+        ctx.beginPath();
+        ctx.arc(0, -13, 7, 0, Math.PI * 2);
+        ctx.fill();
+        // 金屬反光
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(-5, -2, 3.5, 7.5, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (bug.type === 'golden') {
+        // 黃金王蟲：發光金色光環 + 華麗甲殼
+        const pulse = 0.55 + Math.sin(bug.age * 8) * 0.2;
+        ctx.fillStyle = `rgba(250, 204, 21, ${pulse * 0.38})`;
+        ctx.beginPath();
+        ctx.arc(0, 0, bug.radius + 9, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#92400e';
+        ctx.lineWidth = 2.6;
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          ctx.moveTo(-11, i * 8);
+          ctx.lineTo(-22, i * 9 + legSwing);
+          ctx.moveTo(11, i * 8);
+          ctx.lineTo(22, i * 9 - legSwing);
+          ctx.stroke();
+        }
+        const goldGrad = ctx.createLinearGradient(-15, -20, 15, 20);
+        goldGrad.addColorStop(0, '#fef08a');
+        goldGrad.addColorStop(0.5, '#f59e0b');
+        goldGrad.addColorStop(1, '#b45309');
+        ctx.fillStyle = bug.hitFlash > 0 ? '#ffffff' : goldGrad;
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 15, 19, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        // 王冠亮點
+        ctx.fillStyle = '#fffbeb';
+        ctx.beginPath();
+        ctx.arc(-5, -4, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+
+      // 若有多格血量且已受傷，在蟲上方顯示迷你血條
+      if (bug.maxHp > 1 && bug.hp < bug.maxHp) {
+        const barW = 34;
+        const barH = 5;
+        const bx = bug.x - barW / 2;
+        const by = bug.y - bug.radius - 12;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(bx, by, barW, barH);
+        ctx.fillStyle = bug.type === 'golden' ? '#facc15' : '#4ade80';
+        ctx.fillRect(bx + 1, by + 1, (barW - 2) * (bug.hp / bug.maxHp), barH - 2);
+      }
+    }
+
+    // =========================================================
+    // 7. 繪製滑鼠上的除蟲道具（含揮拍動畫）
+    // =========================================================
+    function drawToolCursor() {
+      if (!state.started || !state.pointer.inside) return;
+
+      const tool = getCurrentTool();
+      const { x, y, swinging, swingTimer } = state.pointer;
+
+      // 範圍預覽圈（淡色虛線，方便玩家判斷命中半徑）
+      ctx.save();
+      ctx.strokeStyle = tool.id === 'electric'
+        ? 'rgba(202, 138, 4, 0.35)'
+        : tool.id === 'spray'
+          ? 'rgba(220, 38, 38, 0.28)'
+          : 'rgba(59, 130, 246, 0.26)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.arc(x, y, tool.radius, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // 計算揮拍動畫角度與縮放
+      let scale = 1;
+      let tilt = -0.35;
+      if (swinging) {
+        const t = 1 - Math.max(0, swingTimer) / tool.swingDuration;
+        const slap = Math.sin(t * Math.PI);
+        scale = 1 - slap * 0.16;
+        tilt = -0.35 + slap * 0.45;
+      }
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.scale(scale, scale);
+
+      if (tool.id === 'swatter') {
+        // 傳統塑膠蒼蠅拍
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fillRect(-5, 22, 10, 88);
+        ctx.fillStyle = '#3b82f6';
+        ctx.beginPath();
+        ctx.roundRect(-34, -36, 68, 66, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#1e3a8a';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // 網格洞
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 2;
+        for (let gx = -22; gx <= 22; gx += 11) {
+          ctx.beginPath();
+          ctx.moveTo(gx, -28);
+          ctx.lineTo(gx, 22);
+          ctx.stroke();
+        }
+        for (let gy = -22; gy <= 20; gy += 11) {
+          ctx.beginPath();
+          ctx.moveTo(-26, gy);
+          ctx.lineTo(26, gy);
+          ctx.stroke();
+        }
+      } else if (tool.id === 'newspaper') {
+        // 厚重報紙捲
+        ctx.rotate(0.25);
+        const grad = ctx.createLinearGradient(-32, 0, 32, 0);
+        grad.addColorStop(0, '#d6d3d1');
+        grad.addColorStop(0.5, '#f5f5f4');
+        grad.addColorStop(1, '#a8a29e');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(-24, -42, 48, 138, 16);
+        ctx.fill();
+        ctx.strokeStyle = '#57534e';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // 假文字橫條
+        ctx.fillStyle = '#78716c';
+        ctx.fillRect(-15, -24, 30, 5);
+        ctx.fillRect(-15, -12, 24, 4);
+        ctx.fillRect(-15, -2, 28, 4);
+        ctx.fillStyle = '#dc2626';
+        ctx.fillRect(-15, 26, 30, 8);
+        // 橡皮筋
+        ctx.fillStyle = '#b45309';
+        ctx.fillRect(-25, 58, 50, 6);
+      } else if (tool.id === 'electric') {
+        // 電蚊拍
+        ctx.fillStyle = '#eab308';
+        ctx.fillRect(-8, 42, 16, 78);
+        ctx.fillStyle = '#18181b';
+        ctx.fillRect(-4, 62, 8, 14);
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(0, 54, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 拍框
+        ctx.fillStyle = 'rgba(254, 249, 195, 0.35)';
+        ctx.strokeStyle = '#ca8a04';
+        ctx.lineWidth = 9;
+        ctx.beginPath();
+        ctx.ellipse(0, -4, 44, 52, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 金屬電網
+        ctx.strokeStyle = swinging ? '#facc15' : '#94a3b8';
+        ctx.lineWidth = swinging ? 2.4 : 1.5;
+        for (let gx = -30; gx <= 30; gx += 10) {
+          ctx.beginPath();
+          ctx.moveTo(gx, -46);
+          ctx.lineTo(gx, 38);
+          ctx.stroke();
+        }
+        ctx.strokeStyle = swinging ? '#fff' : '#cbd5e1';
+        for (let gy = -34; gy <= 28; gy += 16) {
+          ctx.beginPath();
+          ctx.moveTo(-36, gy);
+          ctx.lineTo(36, gy);
+          ctx.stroke();
+        }
+      } else if (tool.id === 'spray') {
+        // 強力殺蟲噴霧罐
+        ctx.translate(22, 18);
+        ctx.fillStyle = '#b91c1c';
+        ctx.beginPath();
+        ctx.roundRect(-24, -18, 48, 86, 10);
+        ctx.fill();
+        ctx.strokeStyle = '#7f1d1d';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        // 瓶身黃色標籤
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(-22, 8, 44, 26);
+        ctx.fillStyle = '#7f1d1d';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SPRAY', 0, 25);
+        // 白色噴頭
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-10, -34, 20, 16);
+        ctx.fillStyle = '#dc2626';
+        ctx.beginPath();
+        ctx.arc(-10, -28, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.restore();
+    }
+
+    // =========================================================
+    // 8. 揮拍打擊判定、特效與得分計算
+    // =========================================================
+    function handleSwing(x, y) {
+      if (!state.started) return;
+      AudioFX.init();
+
+      const tool = getCurrentTool();
+      state.pointer.x = x;
+      state.pointer.y = y;
+      state.pointer.inside = true;
+      state.pointer.swinging = true;
+      state.pointer.swingTimer = tool.swingDuration;
+
+      AudioFX.playSwing(tool.id);
+
+      // 產生打擊波紋或噴霧雲特效
+      state.effects.push({
+        type: tool.id === 'spray' ? 'spray' : tool.id === 'electric' ? 'zap' : 'ring',
+        x,
+        y,
+        radius: tool.radius,
+        life: 1,
+        maxLife: tool.id === 'spray' ? 0.52 : 0.28
+      });
+
+      // 檢查命中哪些蟲
+      let hitCount = 0;
+      let killCount = 0;
+      const now = performance.now();
+
+      for (let i = state.bugs.length - 1; i >= 0; i--) {
+        const bug = state.bugs[i];
+        const dist = Math.hypot(bug.x - x, bug.y - y);
+        if (dist <= tool.radius + bug.radius) {
+          hitCount++;
+          bug.hp -= tool.damage;
+          bug.hitFlash = 1;
+
+          if (bug.hp <= 0) {
+            killCount++;
+            // 更新連擊
+            if (now - state.lastKillTime <= 1600) {
+              state.combo++;
+            } else {
+              state.combo = 1;
+            }
+            state.lastKillTime = now;
+
+            const bonus = state.combo >= 2 ? Math.min(20, (state.combo - 1) * 5) : 0;
+            const gained = bug.points + bonus;
+            state.score += gained;
+            state.kills++;
+
+            // 留下淡出的卡通打擊印記
+            state.splats.push({
+              x: bug.x,
+              y: bug.y,
+              color: bug.type === 'golden'
+                ? 'rgba(245, 158, 11, 0.45)'
+                : bug.type === 'beetle'
+                  ? 'rgba(21, 128, 61, 0.35)'
+                  : 'rgba(120, 72, 36, 0.28)',
+              radius: bug.radius * 1.15,
+              life: 1
+            });
+
+            // 跳出加分文字
+            state.popups.push({
+              x: bug.x,
+              y: bug.y - 8,
+              text: bonus > 0 ? `+${gained} (${state.combo}x)` : `+${gained}`,
+              color: bug.type === 'golden' ? '#b45309' : '#c2410c',
+              life: 1
+            });
+
+            state.bugs.splice(i, 1);
+          } else {
+            // 擊傷但尚未打死
+            state.popups.push({
+              x: bug.x,
+              y: bug.y - 10,
+              text: `-${tool.damage}`,
+              color: '#475569',
+              life: 0.7
+            });
+          }
+        }
+      }
+
+      if (hitCount > 0) {
+        AudioFX.playHit(killCount > 0, tool.id === 'electric');
+        if (killCount > 0) {
+          scoreChipEl.classList.remove('bump');
+          void scoreChipEl.offsetWidth;
+          scoreChipEl.classList.add('bump');
+          updateHUD();
+        }
+      }
+    }
+
+    // =========================================================
+    // 9. 更新與繪製特效（痕跡、波紋、加分文字）
+    // =========================================================
+    function updateEffects(dt) {
+      for (let i = state.splats.length - 1; i >= 0; i--) {
+        state.splats[i].life -= dt * 0.28;
+        if (state.splats[i].life <= 0) state.splats.splice(i, 1);
+      }
+      for (let i = state.effects.length - 1; i >= 0; i--) {
+        const ef = state.effects[i];
+        ef.life -= dt / ef.maxLife;
+        if (ef.life <= 0) state.effects.splice(i, 1);
+      }
+      for (let i = state.popups.length - 1; i >= 0; i--) {
+        const p = state.popups[i];
+        p.y -= dt * 52;
+        p.life -= dt * 1.25;
+        if (p.life <= 0) state.popups.splice(i, 1);
+      }
+
+      if (state.pointer.swinging) {
+        state.pointer.swingTimer -= dt * 1000;
+        if (state.pointer.swingTimer <= 0) {
+          state.pointer.swinging = false;
+        }
+      }
+
+      // 連擊超時自動隱藏
+      if (state.combo >= 2 && performance.now() - state.lastKillTime > 1600) {
+        state.combo = 0;
+        comboBadgeEl.classList.remove('visible');
+      }
+    }
+
+    function drawSplatsAndEffects() {
+      // 擊殺痕跡
+      for (const s of state.splats) {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.life);
+        ctx.fillStyle = s.color;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2 + s.x * 0.1;
+          ctx.beginPath();
+          ctx.arc(
+            s.x + Math.cos(a) * s.radius * 0.9,
+            s.y + Math.sin(a) * s.radius * 0.9,
+            s.radius * 0.35,
+            0, Math.PI * 2
+          );
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 揮拍波紋 / 電火花 / 噴霧雲
+      for (const ef of state.effects) {
+        ctx.save();
+        const alpha = Math.max(0, ef.life);
+        if (ef.type === 'ring') {
+          ctx.strokeStyle = `rgba(37, 99, 235, ${alpha * 0.7})`;
+          ctx.lineWidth = 4 * alpha;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, ef.radius * (0.7 + (1 - ef.life) * 0.45), 0, Math.PI * 2);
+          ctx.stroke();
+        } else if (ef.type === 'zap') {
+          ctx.strokeStyle = `rgba(250, 204, 21, ${alpha})`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, ef.radius * 0.95, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2 + ef.life * 2;
+            const r1 = ef.radius * 0.25;
+            const r2 = ef.radius * 1.05;
+            ctx.beginPath();
+            ctx.moveTo(ef.x + Math.cos(a) * r1, ef.y + Math.sin(a) * r1);
+            ctx.lineTo(
+              ef.x + Math.cos(a + 0.18) * ((r1 + r2) * 0.5),
+              ef.y + Math.sin(a + 0.18) * ((r1 + r2) * 0.5)
+            );
+            ctx.lineTo(ef.x + Math.cos(a) * r2, ef.y + Math.sin(a) * r2);
+            ctx.stroke();
+          }
+        } else if (ef.type === 'spray') {
+          const grad = ctx.createRadialGradient(ef.x, ef.y, 10, ef.x, ef.y, ef.radius * 1.08);
+          grad.addColorStop(0, `rgba(254, 226, 226, ${alpha * 0.72})`);
+          grad.addColorStop(0.55, `rgba(252, 165, 165, ${alpha * 0.36})`);
+          grad.addColorStop(1, 'rgba(252, 165, 165, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(ef.x, ef.y, ef.radius * 1.08, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawPopups() {
+      ctx.save();
+      ctx.font = '900 18px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      for (const p of state.popups) {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.strokeText(p.text, p.x, p.y);
+        ctx.fillStyle = p.color;
+        ctx.fillText(p.text, p.x, p.y);
+      }
+      ctx.restore();
+    }
+
+    // =========================================================
+    // 10. HUD 與右上角道具切換 UI
+    // =========================================================
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => {
+        toastEl.classList.remove('show');
+      }, 1900);
+    }
+
+    function selectOrBuyTool(toolId) {
+      AudioFX.init();
+      const tool = TOOLS.find(t => t.id === toolId);
+      if (!tool) return;
+
+      const unlocked = state.unlockedTools.includes(toolId);
+      if (unlocked) {
+        state.currentToolId = toolId;
+        showToast(`已切換至「${tool.name}」`);
+        updateHUD();
+        return;
+      }
+
+      if (state.score >= tool.cost) {
+        state.score -= tool.cost;
+        state.unlockedTools.push(toolId);
+        state.currentToolId = toolId;
+        AudioFX.playBuy();
+        showToast(`🎉 成功解鎖並裝備「${tool.name}」！`);
+        updateHUD();
+      } else {
+        const diff = tool.cost - state.score;
+        showToast(`積分還差 ${diff} 分才能兌換「${tool.name}」`);
+      }
+    }
+
+    function updateHUD() {
+      scoreValueEl.textContent = state.score;
+      killsValueEl.textContent = state.kills;
+
+      if (state.combo >= 2) {
+        comboBadgeEl.textContent = `${state.combo}x 連擊!`;
+        comboBadgeEl.classList.add('visible');
+      } else {
+        comboBadgeEl.classList.remove('visible');
+      }
+
+      // 更新右上角道具按鈕狀態
+      toolListEl.innerHTML = '';
+      TOOLS.forEach((tool, idx) => {
+        const unlocked = state.unlockedTools.includes(tool.id);
+        const active = state.currentToolId === tool.id;
+        const affordable = !unlocked && state.score >= tool.cost;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'tool-btn';
+        if (active) btn.classList.add('active');
+        if (!unlocked) btn.classList.add('locked');
+        if (affordable) btn.classList.add('affordable');
+
+        btn.innerHTML = `
+          <span class="tool-key">${idx + 1}</span>
+          <span class="tool-icon">${tool.icon}</span>
+          <span class="tool-info">
+            <span class="tool-name">${tool.name}</span>
+            <span class="tool-meta">${unlocked ? tool.desc : `${tool.cost} 分兌換`}</span>
+          </span>
+        `;
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectOrBuyTool(tool.id);
+        });
+
+        toolListEl.appendChild(btn);
+      });
+    }
+
+    // =========================================================
+    // 11. 主遊戲迴圈
+    // =========================================================
+    function gameLoop(timestamp) {
+      if (!lastTimestamp) lastTimestamp = timestamp;
+      const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+      lastTimestamp = timestamp;
+
+      drawBackground();
+
+      if (state.started) {
+        updateBugs(dt);
+        updateEffects(dt);
+      } else {
+        // 開始畫面背景也放幾隻悠閒移動的蟲
+        updateBugs(dt * 0.7);
+      }
+
+      drawSplatsAndEffects();
+      for (const bug of state.bugs) {
+        drawBug(bug);
+      }
+      drawPopups();
+      drawToolCursor();
+
+      rafId = requestAnimationFrame(gameLoop);
+    }
+
+    function resetGame() {
+      state.score = 0;
+      state.kills = 0;
+      state.combo = 0;
+      state.lastKillTime = 0;
+      state.unlockedTools = ['swatter'];
+      state.currentToolId = 'swatter';
+      state.bugs = [];
+      state.splats = [];
+      state.effects = [];
+      state.popups = [];
+      state.spawnTimer = 0.2;
+
+      for (let i = 0; i < 6; i++) {
+        spawnBug(i < 2 ? 'fly' : i < 4 ? 'cockroach' : 'mosquito');
+      }
+      updateHUD();
+      showToast('遊戲已重置，準備好打蟲了嗎？');
+    }
+
+    // =========================================================
+    // 12. 事件監聽
+    // =========================================================
+    window.addEventListener('resize', resizeCanvas);
+
+    canvas.addEventListener('pointermove', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      state.pointer.x = e.clientX - rect.left;
+      state.pointer.y = e.clientY - rect.top;
+      state.pointer.inside = true;
+    });
+
+    canvas.addEventListener('pointerleave', () => {
+      state.pointer.inside = false;
+    });
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+      const rect = canvas.getBoundingClientRect();
+      handleSwing(e.clientX - rect.left, e.clientY - rect.top);
+    });
+
+    // 鍵盤快捷鍵 1–4 切換或兌換除蟲道具
+    window.addEventListener('keydown', (e) => {
+      if (!state.started) return;
+      const index = Number(e.key) - 1;
+      if (index >= 0 && index < TOOLS.length) {
+        selectOrBuyTool(TOOLS[index].id);
+      }
+    });
+
+    muteBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      AudioFX.init();
+      AudioFX.muted = !AudioFX.muted;
+      muteBtn.textContent = AudioFX.muted ? '🔇' : '🔊';
+      showToast(AudioFX.muted ? '音效已靜音' : '音效已開啟');
+    });
+
+    resetBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      AudioFX.init();
+      resetGame();
+    });
+
+    startBtn.addEventListener('click', () => {
+      AudioFX.init();
+      state.started = true;
+      startOverlay.classList.add('hidden');
+      showToast('點擊畫面揮拍，右上角可切換道具！');
+    });
+
+    // 啟動遊戲
+    window.addEventListener('load', () => {
+      resizeCanvas();
+      for (let i = 0; i < 6; i++) {
+        spawnBug(i < 2 ? 'fly' : i < 4 ? 'cockroach' : 'mosquito');
+      }
+      updateHUD();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(gameLoop);
+    });
+  </script>
+</body>
+</html>
